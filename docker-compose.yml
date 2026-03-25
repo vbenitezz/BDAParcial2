@@ -1,0 +1,37 @@
+version: '3.8'
+
+services:
+  master:
+    image: postgres:15
+    container_name: pg_master
+    restart: always
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: admin
+      POSTGRES_DB: streaming
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./master/01-init.sql:/docker-entrypoint-initdb.d/01-init.sql
+      - ./master/02-partitions.sql:/docker-entrypoint-initdb.d/02-partitions.sql
+      - ./master/03-data.sql:/docker-entrypoint-initdb.d/03-data.sql
+      - ./master/postgresql.conf:/etc/postgresql/postgresql.conf
+      - ./master/pg_hba.conf:/etc/postgresql/pg_hba.conf
+    command: >
+      postgres -c config_file=/etc/postgresql/postgresql.conf
+              -c hba_file=/etc/postgresql/pg_hba.conf
+
+  replica:
+    image: postgres:15
+    container_name: pg_replica
+    restart: always
+    environment:
+      POSTGRES_USER: admin
+      POSTGRES_PASSWORD: admin
+    ports:
+      - "5433:5432"
+    depends_on:
+      - master
+    volumes:
+      - ./replica/setup-replica.sh:/setup-replica.sh
+    entrypoint: ["/bin/bash", "/setup-replica.sh"]
